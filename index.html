@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VaM | Campaign Map Designer</title>
+<style>
+
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+    background: #e9e4d7;
+    color: #39382e;
+    font: 14px Georgia,serif;
+}
+header {
+    background: #30392f;
+    color: #eee4cb;
+    padding: 18px 24px;
+    border-bottom: 4px double #b6a77e;
+}
+h1 {
+    font-size: 23px;
+    letter-spacing: 2px;
+    margin: 0;
+}
+header small {
+    letter-spacing: 1px;
+}
+main {
+    max-width: 1600px;
+    margin: auto;
+    padding: 18px;
+}
+.top,.bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+button,input,select {
+    font: inherit;
+    color: inherit;
+}
+button,select,input[type=number],input[type=text] {
+    background: #f8f4e8;
+    border: 1px solid #a79e86;
+    border-radius: 3px;
+    padding: 7px;
+}
+button {
+    cursor: pointer;
+}
+button:hover,button.active {
+    background: #d4d9c0;
+}
+button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) 280px;
+    gap: 12px;
+}
+.frame {
+    border: 5px double #81765c;
+    background: #b6c9ce;
+    position: relative;
+    align-self: start;
+    overflow: hidden;
+}
+svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    cursor: crosshair;
+}
+aside {
+    background: #f5f0e3;
+    border: 1px solid #b5aa91;
+    padding: 12px;
+}
+section {
+    border-bottom: 1px solid #c9c0ab;
+    padding: 10px 0;
+}
+section:first-child {
+    padding-top: 0;
+}
+h2 {
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin: 0 0 8px;
+}
+.tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+}
+.field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 8px 0;
+}
+.field input[type=range] {
+    width: 125px;
+}
+.field input[type=text] {
+    width: 145px;
+}
+.layer {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 4px 0;
+}
+.layer button {
+    padding: 4px;
+}
+.layer .name {
+    flex: 1;
+    text-align: left;
+    overflow: hidden;
+}
+.hint {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #6e6655;
+}
+#status {
+    margin: 8px 0;
+}
+.top input {
+    width: 70px;
+}
+#mapTitle {
+    width: 220px;
+}
+@media(max-width:750px) {
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+    aside {
+        width: 100%;
+    }
+}
+.layer .name {
+    min-width: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.layer .name.active {
+    background: #c5d1b1;
+    font-weight: bold;
+}
+.layer-editor {
+    padding: 8px;
+    background: #e9e4d7;
+    border: 1px solid #b5aa91;
+    margin: 8px 0;
+}
+.layer-editor[hidden] {
+    display: none!important;
+}
+.layer-editor input {
+    width: 100%;
+    margin: 6px 0;
+}
+#fillMap {
+    width: 100%;
+    margin-top: 8px;
+    font-weight: bold;
+} 
+</style>
+</head>
+<body>
+<header>
+<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN MAP DESIGNER · V0.1.1</small>
+</header>
+<main>
+<div class="top">
+<input id="mapTitle" type="text" value="Untitled Campaign" aria-label="Map title">
+<label>Map scale <input id="size" type="number" min="1" max="100" value="20"> × <span id="sizeY">20</span>
+</label>
+<button id="save">Save locally</button>
+<button id="export">Export JSON</button>
+<button id="import">Import JSON</button>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<button id="png">Export PNG</button>
+</div>
+<div class="workspace">
+<div>
+<div class="frame">
+<svg id="map" viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" aria-label="Campaign map">
+<defs><pattern id="sea" width="32" height="24" patternUnits="userSpaceOnUse"><rect width="32" height="24" fill="#b6c9ce"/><path d="M4 12q5 -3 10 0t10 0" fill="none" stroke="#91aeb5" opacity=".35"/></pattern>
+</defs><rect width="1000" height="700" fill="url(#sea)"/>
+<g id="art"/>
+<g id="preview" pointer-events="none"/>
+</svg>
+</div>
+<div id="status" class="hint">Select a terrain tool and draw an outline.</div>
+</div>
+<aside>
+<section>
+<h2>History</h2>
+<div class="bar">
+<button id="undo" title="Undo">↶ Undo</button>
+<button id="redo" title="Redo">↷ Redo</button>
+</div>
+</section>
+<section>
+<h2>Layers</h2>
+<div id="layers">
+</div>
+<div class="bar">
+<button id="addLayer">+ Layer</button>
+<button id="renameLayer">Rename</button>
+<button id="deleteLayer">Delete</button>
+</div>
+<div id="layerEditor" class="layer-editor" hidden>
+<label id="layerEditorTitle" for="layerName">Layer name</label>
+<input id="layerName" type="text" maxlength="60">
+<div class="bar">
+<button id="confirmLayer">Confirm</button>
+<button id="cancelLayer">Cancel</button>
+</div>
+</div>
+<div id="layerDeleteConfirm" class="layer-editor" hidden>
+<p id="layerDeleteMessage">
+</p>
+<div class="bar">
+<button id="confirmDeleteLayer">Confirm deletion</button>
+<button id="cancelDeleteLayer">Cancel</button>
+</div>
+</div>
+<p id="layerStatus" class="hint">
+</p>
+</section>
+<section>
+<h2>Painting tools</h2>
+<div class="tools" id="tools">
+</div>
+<button id="fillMap" type="button">▧ Fill</button>
+<p class="hint" id="fillHint">
+</p>
+<div class="field">
+<label for="variant">Surface / season</label>
+<select id="variant">
+</select>
+</div>
+<div class="field">
+<label for="color">Colour</label>
+<input id="color" type="color">
+<button id="preset">Reset</button>
+</div>
+<div class="field">
+<label for="width">Width / size</label>
+<input id="width" type="range" min="2" max="80" value="12"><output id="widthVal">12</output>
+</div>
+<div class="field" id="nameField">
+<label for="buildingName">Name</label>
+<input id="buildingName" type="text" placeholder="Settlement name" maxlength="80">
+</div>
+<div class="bar">
+<button id="deleteObject">Delete selected</button>
+<button id="grid">Grid: off</button>
+</div>
+<p class="hint" id="help">
+</p>
+</section>
+</aside>
+</div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', W = 1000, H = 700;
+const uid = () => crypto.randomUUID();
+const kinds = ['Ground', 'Elevated ground', 'Hill', 'Mountain', 'Forest', 'River', 'Road', 'City', 'Town', 'Village', 'Select'];
+const areas = kinds.slice(0, 5), settlements = kinds.slice(7, 10);
+const surfaces = ['Grass', 'Snow', 'Rock', 'Sand', 'Mud'], seasons = ['Summer', 'Autumn', 'Winter', 'Spring'];
+const palette = { 'Ground': ['#b8c79a', '#f1f3f4', '#a9a59b', '#dfca95', '#a18b70'], 'Elevated ground': ['#99ae78', '#e0e5e8', '#918d83', '#cfb67c', '#8d755e'], 'Hill': ['#7e9864', '#cdd6dc', '#817c73', '#bfa16a', '#79634e'], 'Mountain': ['#657b57', '#bac8d0', '#706d66', '#aa895a', '#665341'], 'Forest': ['#527448', '#b77b39', '#d8ddd0', '#91b86e'], 'River': ['#719eae'], 'Road': ['#a58b62'], 'City': ['#858783'], 'Town': ['#76523b'], 'Village': ['#c3a05e'] };
+let state = { title: 'Untitled Campaign', size: 20, layers: [{ id: uid(), name: 'Terrain', visible: true, objects: [] }, { id: uid(), name: 'Infrastructure', visible: true, objects: [] }, { id: uid(), name: 'Settlements', visible: true, objects: [] }] };
+let active = state.layers[0].id, tool = 'Ground', selected = null, undo = [], redo = [], drawing = null, grid = false;
+const clone = x => JSON.parse(JSON.stringify(x));
+function commit() { undo.push(clone(state)); if (undo.length > 100)
+    undo.shift(); redo = []; }
+function layer() { return state.layers.find(l => l.id === active) || state.layers[0]; }
+function el(tag, attrs = {}, parent) { let n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs))
+    n.setAttribute(k, v); if (parent)
+    parent.append(n); return n; }
+function path(p, close = false) { return p.map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join(' ') + (close ? ' Z' : ''); }
+function clamp(p) { return [Math.max(0, Math.min(W, p[0])), Math.max(0, Math.min(H, p[1]))]; }
+function point(e) { let p = $('map').createSVGPoint(); p.x = e.clientX; p.y = e.clientY; p = p.matrixTransform($('map').getScreenCTM().inverse()); return [p.x, p.y]; }
+function edge(p) { let d = [Math.abs(p[1]), Math.abs(W - p[0]), Math.abs(H - p[1]), Math.abs(p[0])], i = d.indexOf(Math.min(...d)); if (d[i] > 18)
+    return null; let q = clamp(p); return i === 0 ? { p: [q[0], 0], t: q[0] } : i === 1 ? { p: [W, q[1]], t: W + q[1] } : i === 2 ? { p: [q[0], H], t: 2 * W + H - q[0] } : { p: [0, q[1]], t: 2 * (W + H) - q[1] }; }
+function boundary(a, b) { const P = 2 * (W + H), corners = [[0, [0, 0]], [W, [W, 0]], [W + H, [W, H]], [2 * W + H, [0, H]]]; let dist = (b.t - a.t + P) % P; let cw = dist <= P / 2; return corners.map(([t, p]) => ({ p, d: cw ? (t - a.t + P) % P : (a.t - t + P) % P })).filter(c => c.d > 0 && c.d < (cw ? dist : P - dist)).sort((x, y) => x.d - y.d).map(c => c.p); }
+function closeArea(points) { let p = points.map(clamp), a = edge(points[0]), b = edge(points.at(-1)); if (a && b) {
+    p[0] = a.p;
+    p[p.length - 1] = b.p;
+    p.push(...boundary(b, a));
+} return p; }
+function drawObject(o, g) { let n = el('g', { 'data-id': o.id }, g); if (areas.includes(o.kind)) {
+    el('path', { d: path(o.points, true), fill: o.color, stroke: o.color, 'stroke-width': 1, 'stroke-linejoin': 'round' }, n);
+    if (o.kind === 'Forest') {
+        let id = 'clip-' + o.id;
+        let cp = el('clipPath', { id }, n);
+        el('path', { d: path(o.points, true) }, cp);
+        let trees = el('g', { 'clip-path': `url(#${id})`, fill: 'none', stroke: '#344332', opacity: .28, 'stroke-width': 1 }, n);
+        let xs = o.points.map(p => p[0]), ys = o.points.map(p => p[1]);
+        for (let y = Math.floor(Math.min(...ys) / 18) * 18; y <= Math.max(...ys); y += 18)
+            for (let x = Math.floor(Math.min(...xs) / 20) * 20; x <= Math.max(...xs); x += 20)
+                el('path', { d: `M${x - 4} ${y + 3}l4 -8 4 8m-4 -1v4` }, trees);
+    }
+}
+else if (o.kind === 'River' || o.kind === 'Road') {
+    el('path', { d: path(o.points), fill: 'none', stroke: o.color, 'stroke-width': o.width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, n);
+}
+else if (settlements.includes(o.kind)) {
+    let [x, y] = o.points[0], r = o.width;
+    el('ellipse', { cx: x, cy: y, rx: r * 1.5, ry: r * .65, fill: o.color, stroke: '#534b3d', 'stroke-width': 1.5 }, n);
+    if (o.name) {
+        let bw = Math.max(66, o.name.length * 7 + 18), by = y + r * .65 + 7;
+        el('path', { d: `M${x - bw / 2 - 7} ${by}h${bw + 14}l-6 10 6 10h-${bw + 14}l6 -10Z`, fill: '#a89a76', stroke: '#76694e' }, n);
+        el('rect', { x: x - bw / 2, y: by, width: bw, height: 20, fill: '#f4e8c8', stroke: '#76694e' }, n);
+        let t = el('text', { x, y: by + 14, 'text-anchor': 'middle', 'font-size': 12, fill: '#423a2b', 'font-family': 'Georgia,serif' }, n);
+        t.textContent = o.name;
+    }
+} if (o.id === selected) {
+    let b = n.getBBox();
+    el('rect', { x: b.x - 3, y: b.y - 3, width: b.width + 6, height: b.height + 6, fill: 'none', stroke: '#b33d27', 'stroke-dasharray': '5 3', 'pointer-events': 'none' }, n);
+} }
+function intersection(a, b, c, d) { let r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], cross = (u, v) => u[0] * v[1] - u[1] * v[0], den = cross(r, s); if (Math.abs(den) < 1e-8)
+    return null; let q = [c[0] - a[0], c[1] - a[1]], t = cross(q, s) / den, u = cross(q, r) / den; if (t < 0 || t > 1 || u < 0 || u > 1)
+    return null; return { x: a[0] + t * r[0], y: a[1] + t * r[1], angle: Math.atan2(r[1], r[0]) * 180 / Math.PI, sine: Math.abs(den) / (Math.hypot(...r) * Math.hypot(...s)) }; }
+function bridges(g, objects) { let roads = objects.filter(o => o.kind === 'Road'), rivers = objects.filter(o => o.kind === 'River'), seen = []; for (let road of roads)
+    for (let river of rivers)
+        for (let i = 1; i < road.points.length; i++)
+            for (let j = 1; j < river.points.length; j++) {
+                let p = intersection(road.points[i - 1], road.points[i], river.points[j - 1], river.points[j]);
+                if (!p || seen.some(q => Math.hypot(q.x - p.x, q.y - p.y) < Math.max(4, road.width / 2)))
+                    continue;
+                seen.push(p);
+                let len = river.width / Math.max(.15, p.sine) + 10;
+                el('rect', { x: -len / 2, y: -road.width / 2 - 2, width: len, height: road.width + 4, fill: road.color, stroke: '#554a39', 'stroke-width': 2, transform: `translate(${p.x} ${p.y}) rotate(${p.angle})`, 'pointer-events': 'none' }, g);
+            } }
+function render() { let g = $('art'); g.replaceChildren(); let visible = state.layers.filter(l => l.visible).flatMap(l => l.objects); for (let o of visible)
+    drawObject(o, g); bridges(g, visible); if (grid) {
+    let gg = el('g', { stroke: '#554d3d', opacity: .2, 'stroke-width': .7, 'pointer-events': 'none' }, g);
+    for (let i = 1; i < state.size; i++) {
+        el('path', { d: `M${i * W / state.size} 0V${H} M0 ${i * H / state.size}H${W}` }, gg);
+    }
+} $('size').value = state.size; $('sizeY').textContent = state.size; $('mapTitle').value = state.title; $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; renderLayers(); updateFillButton(); }
+function renderLayers() { let g = $('layers'); g.replaceChildren(); [...state.layers].reverse().forEach(l => { let row = document.createElement('div'); row.className = 'layer'; function btn(t, f, title) { let b = document.createElement('button'); b.textContent = t; b.title = title || t; b.onclick = f; row.append(b); return b; } btn(l.visible ? '◉' : '○', () => { commit(); l.visible = !l.visible; render(); }, 'Toggle visibility'); let b = btn(l.name, () => { active = l.id; selected = null; closeLayerEditor(); render(); }); b.className = 'name' + (active === l.id ? ' active' : ''); for (let dir of [1, -1])
+    btn(dir === 1 ? '↑' : '↓', () => { let i = state.layers.indexOf(l), j = i + dir; if (j < 0 || j >= state.layers.length)
+        return; commit(); [state.layers[i], state.layers[j]] = [state.layers[j], state.layers[i]]; render(); }, 'Move layer'); g.append(row); }); }
+function setTool(k) { tool = k; selected = null; document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('active', b.textContent === k)); let v = $('variant'); v.replaceChildren(); let options = k === 'Forest' ? seasons : areas.includes(k) ? surfaces : ['Default']; for (let s of options)
+    v.add(new Option(s, s)); v.disabled = options.length === 1; $('color').disabled = k === 'Select'; $('nameField').style.display = settlements.includes(k) ? 'flex' : 'none'; $('help').textContent = areas.includes(k) ? 'Draw an outline and release to fill it. If both ends meet the map edge, the shorter boundary route closes the area.' : k === 'Select' ? 'Click an object to select it. Drag to move it; use colour or name fields to edit it.' : settlements.includes(k) ? 'Enter a name, then click the map to place a settlement.' : 'Drag to draw a line. Bridges appear automatically at road and river crossings.'; resetColor(); render(); }
+function resetColor() { if (palette[tool])
+    $('color').value = palette[tool][$('variant').selectedIndex] || palette[tool][0]; }
+for (let k of kinds) {
+    let b = document.createElement('button');
+    b.textContent = k;
+    b.onclick = () => setTool(k);
+    $('tools').append(b);
+}
+$('variant').onchange = resetColor;
+$('preset').onclick = resetColor;
+$('width').oninput = () => { $('widthVal').value = $('width').value; };
+function findSelected() { return state.layers.flatMap(l => l.objects).find(o => o.id === selected); }
+$('color').onchange = () => { let o = findSelected(); if (o && tool === 'Select') {
+    commit();
+    o.color = $('color').value;
+    render();
+} };
+$('buildingName').onchange = () => { let o = findSelected(); if (o && settlements.includes(o.kind)) {
+    commit();
+    o.name = $('buildingName').value;
+    render();
+} };
+$('map').addEventListener('pointerdown', e => { if (e.button !== 0)
+    return; let p = point(e); if (tool === 'Select') {
+    let id = e.target.closest('[data-id]')?.dataset.id;
+    selected = id || null;
+    let o = findSelected();
+    if (o) {
+        $('color').disabled = false;
+        $('color').value = o.color;
+        $('nameField').style.display = settlements.includes(o.kind) ? 'flex' : 'none';
+        $('buildingName').value = o.name || '';
+        drawing = { move: true, start: p, original: clone(o.points), id };
+        $('map').setPointerCapture(e.pointerId);
+    }
+    render();
+    return;
+} if (!layer().visible) {
+    $('status').textContent = 'Show the selected layer before drawing.';
+    return;
+} drawing = { points: [p], kind: tool, color: $('color').value, width: Number($('width').value), name: $('buildingName').value }; $('map').setPointerCapture(e.pointerId); if (settlements.includes(tool))
+    finish(e); });
+$('map').addEventListener('pointermove', e => { let p = point(e), g = $('preview'); g.replaceChildren(); if (drawing?.move) {
+    let o = findSelected();
+    if (o) {
+        let dx = p[0] - drawing.start[0], dy = p[1] - drawing.start[1];
+        el('path', { d: path(drawing.original.map(q => [q[0] + dx, q[1] + dy]), areas.includes(o.kind)), stroke: '#b33d27', 'stroke-width': 3, fill: 'none' }, g);
+    }
+}
+else if (drawing) {
+    let last = drawing.points.at(-1);
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 2)
+        drawing.points.push(p);
+    el('path', { d: path(drawing.points), stroke: drawing.color, 'stroke-width': areas.includes(tool) ? 2 : drawing.width, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
+} if (tool !== 'Select')
+    el('circle', { cx: p[0], cy: p[1], r: areas.includes(tool) ? 3 : Number($('width').value) / 2, fill: 'none', stroke: '#333', 'stroke-width': 1 }, g); });
+function finish(e) { if (!drawing)
+    return; let d = drawing; drawing = null; $('preview').replaceChildren(); let p = point(e); if (d.move) {
+    let o = findSelected(), dx = p[0] - d.start[0], dy = p[1] - d.start[1];
+    if (o && Math.hypot(dx, dy) > 2) {
+        commit();
+        o.points = d.original.map(q => clamp([q[0] + dx, q[1] + dy]));
+    }
+}
+else {
+    d.points.push(p);
+    if (areas.includes(d.kind)) {
+        if (d.points.length < 3)
+            return;
+        d.points = closeArea(d.points);
+    }
+    else if (settlements.includes(d.kind))
+        d.points = [clamp(d.points[0])];
+    else {
+        d.points = d.points.map(clamp);
+        if (d.points.length < 2)
+            return;
+    }
+    commit();
+    layer().objects.push({ ...d, id: uid() });
+} render(); }
+$('map').addEventListener('pointerup', finish);
+$('map').addEventListener('pointercancel', () => { drawing = null; $('preview').replaceChildren(); });
+$('map').addEventListener('pointerleave', () => { if (!drawing)
+    $('preview').replaceChildren(); });
+$('undo').onclick = () => { if (!undo.length)
+    return; redo.push(clone(state)); state = undo.pop(); closeLayerEditor(); selected = null; active = layer().id; render(); };
+$('redo').onclick = () => { if (!redo.length)
+    return; undo.push(clone(state)); state = redo.pop(); closeLayerEditor(); selected = null; active = layer().id; render(); };
+let layerEditMode = null, layerEditTarget = null;
+function closeLayerEditor() { $('layerEditor').hidden = true; $('layerDeleteConfirm').hidden = true; layerEditMode = null; layerEditTarget = null; }
+function openLayerEditor(mode) { closeLayerEditor(); layerEditMode = mode; layerEditTarget = layer().id; $('layerEditorTitle').textContent = mode === 'add' ? 'Create new layer' : 'Rename selected layer'; $('layerName').value = mode === 'add' ? 'New layer' : layer().name; $('layerEditor').hidden = false; $('layerName').focus(); $('layerName').select(); }
+$('addLayer').onclick = () => openLayerEditor('add');
+$('renameLayer').onclick = () => openLayerEditor('rename');
+$('cancelLayer').onclick = closeLayerEditor;
+$('confirmLayer').onclick = () => { const name = $('layerName').value.trim(); if (!name) {
+    $('layerStatus').textContent = 'Please enter a layer name.';
+    return;
+} const i = state.layers.findIndex(l => l.id === layerEditTarget); if (i < 0 || !layerEditMode) {
+    closeLayerEditor();
+    return;
+} commit(); if (layerEditMode === 'add') {
+    const l = { id: uid(), name, visible: true, objects: [] };
+    state.layers.splice(i + 1, 0, l);
+    active = l.id;
+    selected = null;
+}
+else {
+    state.layers[i].name = name;
+} closeLayerEditor(); $('layerStatus').textContent = 'Layer saved: ' + name; render(); };
+$('layerName').onkeydown = e => { if (e.key === 'Enter') {
+    e.preventDefault();
+    $('confirmLayer').click();
+}
+else if (e.key === 'Escape')
+    closeLayerEditor(); };
+$('deleteLayer').onclick = () => { closeLayerEditor(); if (state.layers.length <= 1) {
+    $('layerStatus').textContent = 'At least one layer must remain.';
+    return;
+} layerEditTarget = layer().id; $('layerDeleteMessage').textContent = 'Delete "' + layer().name + '" and its ' + layer().objects.length + ' object(s)?'; $('layerDeleteConfirm').hidden = false; };
+$('cancelDeleteLayer').onclick = closeLayerEditor;
+$('confirmDeleteLayer').onclick = () => { const i = state.layers.findIndex(l => l.id === layerEditTarget); if (i < 0 || state.layers.length <= 1) {
+    closeLayerEditor();
+    return;
+} commit(); state.layers.splice(i, 1); active = state.layers[Math.max(0, i - 1)].id; selected = null; closeLayerEditor(); $('layerStatus').textContent = 'Layer deleted.'; render(); };
+function updateFillButton() { const available = areas.includes(tool); $('fillMap').disabled = !available || !layer().visible; $('fillHint').textContent = !available ? 'Fill is available for terrain tools only.' : !layer().visible ? 'Show the selected layer before filling.' : 'Fill the entire map on ' + layer().name + '.'; }
+$('fillMap').onclick = () => { if (!areas.includes(tool) || !layer().visible)
+    return; commit(); const l = layer(); l.objects = l.objects.filter(o => !o.fullMapFill); l.objects.unshift({ id: uid(), kind: tool, color: $('color').value, variant: $('variant').value, width: Number($('width').value), name: '', fullMapFill: true, points: [[0, 0], [W, 0], [W, H], [0, H]] }); selected = null; render(); $('status').textContent = 'Map filled with ' + tool + ' on ' + l.name + '.'; };
+$('deleteObject').onclick = () => { if (!findSelected())
+    return; commit(); for (let l of state.layers)
+    l.objects = l.objects.filter(o => o.id !== selected); selected = null; render(); };
+$('grid').onclick = () => { grid = !grid; $('grid').textContent = 'Grid: ' + (grid ? 'on' : 'off'); render(); };
+$('size').onchange = () => { commit(); state.size = Math.max(1, Math.min(100, Math.round(Number($('size').value) || 1))); render(); };
+$('mapTitle').onchange = () => { commit(); state.title = $('mapTitle').value; render(); };
+function download(blob, name) { let a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+$('save').onclick = () => { try {
+    localStorage.setItem('vam-map-v1', JSON.stringify(state));
+    $('status').textContent = 'Saved in this browser.';
+}
+catch (e) {
+    $('status').textContent = 'Local save failed; export JSON instead.';
+} };
+$('export').onclick = () => download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'campaign-map.json');
+$('import').onclick = () => $('file').click();
+function validate(s) { return s && typeof s.title === 'string' && Number.isInteger(s.size) && s.size >= 1 && s.size <= 100 && Array.isArray(s.layers) && s.layers.length && s.layers.every(l => typeof l.id === 'string' && typeof l.name === 'string' && typeof l.visible === 'boolean' && Array.isArray(l.objects) && l.objects.every(o => typeof o.id === 'string' && kinds.slice(0, -1).includes(o.kind) && /^#[0-9a-f]{6}$/i.test(o.color) && Number.isFinite(o.width) && o.width >= 2 && o.width <= 80 && Array.isArray(o.points) && o.points.length && o.points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && typeof o.name === 'string')); }
+$('file').onchange = async () => { try {
+    let s = JSON.parse(await $('file').files[0].text());
+    if (!validate(s))
+        throw Error('Invalid map');
+    commit();
+    state = s;
+    active = state.layers[0].id;
+    selected = null;
+    render();
+}
+catch (e) {
+    alert('Could not import map: ' + e.message);
+} $('file').value = ''; };
+$('png').onclick = () => { let svg = $('map').cloneNode(true); svg.querySelector('#preview').remove(); svg.setAttribute('width', W); svg.setAttribute('height', H); let url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml;charset=utf-8' })), img = new Image(); img.onload = () => { let c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); c.toBlob(b => download(b, 'campaign-map.png')); }; img.onerror = () => { URL.revokeObjectURL(url); alert('PNG export failed'); }; img.src = url; };
+try {
+    let s = JSON.parse(localStorage.getItem('vam-map-v1'));
+    if (validate(s)) {
+        state = s;
+        active = s.layers[0].id;
+    }
+}
+catch (e) { }
+setTool('Ground');
+
+</script>
+</body>
+</html>
