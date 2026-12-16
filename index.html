@@ -185,11 +185,46 @@ h2 {
 .frame { margin-inline: auto; width: 100%; }
 
 [hidden]{display:none!important}.portal{max-width:1300px;margin:auto;padding:24px}.portal h2{font-size:18px}.panel{background:#f5f0e3;border:3px double #a79e86;padding:20px;min-width:0}.portal button{min-height:34px}.entry{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:45px auto;max-width:900px}.entry button{min-height:180px;font-size:20px;letter-spacing:1px}.adminGrid{display:grid;grid-template-columns:minmax(220px,32%) 1fr;gap:18px}.liveList{max-height:70vh;overflow-y:scroll;min-height:350px}.actionBox{display:block;width:100%;text-align:left;padding:24px;margin-bottom:14px}.actionBox:last-child{margin-bottom:0}.portal input[type=text]{width:100%}.nation{border:1px solid #b5aa91;padding:10px;margin:8px 0;overflow-wrap:anywhere}.nation img,.flagRow img{width:60px;height:40px;object-fit:contain;vertical-align:middle}.nation select{max-width:100%}.nation code{user-select:all;font-size:15px}.flagRow{display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap}.campaignPreview{border:5px double #81765c;background:#b6c9ce;min-height:180px}.campaignPreview svg{cursor:default;touch-action:auto}.portal .workspace{grid-template-columns:minmax(0,1fr) 340px}.portal aside{max-height:78vh;overflow:auto}.portal label{display:block;margin:8px 0}.portal .bar{margin-top:10px}.portal .hint{overflow-wrap:anywhere}@media(max-width:750px){.entry,.adminGrid,.portal .workspace{grid-template-columns:1fr}.portal aside{max-height:none}.liveList{min-height:100px;max-height:40vh}}
+
+/* V0.2.1 — Davenport desk: mahogany, brass and engraved lettering */
+:root {color-scheme:dark; --gold:#e4c487; --muted:#c5a77b; --brass:#a67c42; --wood:#352018; --deep:#21130f;}
+body {min-height:100vh;color:var(--gold);background:radial-gradient(ellipse at 50% 0%,#51302388,transparent 65%),repeating-linear-gradient(93deg,#ffffff03 0 1px,transparent 1px 7px),linear-gradient(110deg,#21130f,#3c241a 48%,#251610);}
+header {position:relative;background:linear-gradient(180deg,#48291d,#25150f);color:var(--gold);border-bottom:5px double var(--brass);box-shadow:0 5px 16px #0008;padding-right:155px;}
+header h1,h2 {text-shadow:0 1px 2px #000;}
+header small {color:var(--muted);}
+.panel,aside,.layer-editor {background:linear-gradient(115deg,#42271c,#2c1a13);border:4px double var(--brass);box-shadow:inset 0 0 0 2px #1d100b,0 5px 14px #0005;color:var(--gold);}
+section {border-bottom:1px solid #8b663b;}
+button,select,input[type=number],input[type=text],input[type=file]::file-selector-button {font:inherit;color:var(--gold);background:linear-gradient(180deg,#583726,#352017);border:1px solid var(--brass);border-radius:3px;box-shadow:inset 0 1px 0 #f1c98930,0 2px 3px #0005;}
+button,input[type=file]::file-selector-button {cursor:pointer;transition:background .12s,box-shadow .12s,transform .12s;}
+button:hover:not(:disabled),button.active,.layer .name.active,input[type=file]::file-selector-button:hover {background:linear-gradient(180deg,#795033,#4c2e1c);color:#ffe4a8;border-color:#e1b96e;box-shadow:inset 0 0 8px #e1b96e22,0 2px 5px #0007;}
+button:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 2px 5px #0008;}
+button:focus-visible,input:focus-visible,select:focus-visible {outline:2px solid #f2d69b;outline-offset:3px;}
+input[type=text],input[type=number],select {background:#24160f;box-shadow:inset 0 2px 5px #0006;}
+select option {background:#352018;color:var(--gold);}
+input::placeholder {color:#b59a75;}
+input[type=range],input[type=color]{accent-color:#c49a57;}
+input[type=color]{background:#352018;border:1px solid var(--brass);}
+.hint {color:var(--muted);}
+.frame,.campaignPreview {border:6px double #c19a5b;box-shadow:0 4px 16px #0008;}
+.nation {border:1px solid #98713e;background:#21130f55;}
+.nation code {display:inline-block;padding:5px 8px;border:1px solid #98713e;background:#21130f;color:#f4d69a;}
+.flagRow {border-bottom:1px solid #79532f;padding-bottom:10px;}
+.entry button,.actionBox {border:4px double #bd9456;position:relative;}
+.entry button {background:linear-gradient(145deg,#543324,#291810);box-shadow:inset 0 0 0 5px #291810,inset 0 0 0 6px #89633b,0 8px 18px #0007;}
+.entry button::before,.entry button::after {content:'◆';display:block;font-size:13px;color:#bc9254;margin:12px;}
+#homePage>div:first-child {border-bottom:3px double #98713e;padding-bottom:22px;max-width:900px;margin-inline:auto;}
+#designerBack {margin-bottom:12px;}
+#soundToggle {position:absolute;right:20px;top:20px;padding:8px 12px;font-size:12px;}
+* {scrollbar-color:#a67c42 #24160f;}
+@media(max-width:500px){header{padding-right:20px;}#soundToggle{position:static;margin-top:10px;}.portal{padding:12px;}}
+@media(prefers-reduced-motion:reduce){button{transition:none;}}
+
 </style>
 </head>
 <body>
 <header>
-<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN ADMINISTRATION · V0.2.0</small>
+<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN ADMINISTRATION · V0.2.1</small>
+<button id="soundToggle" type="button" aria-pressed="true">Sound: on</button>
 </header>
 
 <div id="homePage" class="portal"><div style="text-align:center;margin-top:40px"><h1>CAMPAIGN COMMAND</h1><p>Victoria aut Mors · Theatre of Operations</p></div><div class="entry"><button id="participantEntry">Participant Login</button><button id="adminEntry">Administrator Login</button></div><p class="hint" id="homeNotice" style="text-align:center"></p></div>
@@ -735,6 +770,44 @@ $('saveCampaign').onclick=async()=>{if(busy||!ready)return;draft.name=$('campaig
 $('campaignBack').onclick=()=>{if(!busy&&confirm('Return without saving current changes?'))go('adminPage');};
 $('designerBack').onclick=()=>go('adminPage');$('newCampaign').onclick=()=>openCampaign();$('adminEntry').onclick=()=>{if(ready)go('adminPage');};$('participantEntry').onclick=()=>$('homeNotice').textContent='Participant login is not yet available.';document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if(!busy)go(b.dataset.go);});
 $('adminEntry').disabled=true;Promise.all([readRecord('campaigns'),readRecord('flags')]).then(([c,f])=>{campaigns=c||[];flags=f||[];ready=true;$('adminEntry').disabled=false;}).catch(e=>$('homeNotice').textContent='Local storage unavailable: '+e.message);
+
+
+// Original synthesized mechanical key sounds; no external assets required.
+(() => {
+    let enabled = true, ctx, lastHover = -Infinity;
+    try { enabled = localStorage.getItem('vam-ui-sound') !== 'off'; } catch (_) {}
+    const toggle = document.getElementById('soundToggle');
+    function label(){toggle.textContent = 'Sound: ' + (enabled ? 'on' : 'off');toggle.setAttribute('aria-pressed',String(enabled));}
+    label();
+    function unlock(){
+        if (!enabled) return;
+        try { const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return; ctx ||= new Audio(); if(ctx.state==='suspended') ctx.resume().catch(()=>{}); } catch (_) {}
+    }
+    function play(click){
+        if (!enabled || !ctx || ctx.state !== 'running') return;
+        try {
+            const t=ctx.currentTime, duration=click?.075:.032;
+            const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate), data=buffer.getChannelData(0);
+            for(let i=0;i<data.length;i++){const x=i/ctx.sampleRate;data[i]=(Math.random()*2-1)*Math.exp(-x/(click?.012:.005));}
+            const noise=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+            noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=click?1350:2400;filter.Q.value=.85;gain.gain.value=click?.19:.065;
+            noise.connect(filter).connect(gain).connect(ctx.destination);noise.start(t);
+            if(click){const osc=ctx.createOscillator(), g=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(210,t);osc.frequency.exponentialRampToValueAtTime(105,t+.045);g.gain.setValueAtTime(.065,t);g.gain.exponentialRampToValueAtTime(.001,t+.055);osc.connect(g).connect(ctx.destination);osc.start(t);osc.stop(t+.06);}
+        } catch (_) {}
+    }
+    const control = target => target instanceof Element ? target.closest('button,input[type=file]') : null;
+    document.addEventListener('pointerdown',unlock,true);
+    document.addEventListener('keydown',unlock,true);
+    document.addEventListener('pointerover',e=>{
+        const b=control(e.target);if(!b||b.disabled||e.pointerType==='touch'||(e.relatedTarget instanceof Node&&b.contains(e.relatedTarget)))return;
+        const now=performance.now();if(now-lastHover<65)return;lastHover=now;play(false);
+    });
+    document.addEventListener('click',e=>{
+        const b=control(e.target);if(!b||b.disabled||b===toggle||!e.isTrusted)return;
+        unlock();if(ctx?.state==='running')play(true);else if(ctx)ctx.resume().then(()=>play(true)).catch(()=>{});
+    },true);
+    toggle.addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('vam-ui-sound',enabled?'on':'off');}catch(_){}label();if(enabled){unlock();if(ctx?.state==='running')play(true);else if(ctx)ctx.resume().then(()=>play(true)).catch(()=>{});}});
+})();
 
 </script>
 </body>
