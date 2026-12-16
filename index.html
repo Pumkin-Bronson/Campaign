@@ -187,7 +187,7 @@ h2 {
 </head>
 <body>
 <header>
-<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN MAP DESIGNER · V0.1.3</small>
+<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN MAP DESIGNER · V0.1.4</small>
 </header>
 <main>
 <div class="top">
@@ -319,11 +319,45 @@ function point(e) { let p = $('map').createSVGPoint(); p.x = e.clientX; p.y = e.
 function edge(p) { let d = [Math.abs(p[1]), Math.abs(W - p[0]), Math.abs(H - p[1]), Math.abs(p[0])], i = d.indexOf(Math.min(...d)); if (d[i] > 3 && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H)
     return null; let q = clamp(p); return i === 0 ? { p: [q[0], 0], t: q[0] } : i === 1 ? { p: [W, q[1]], t: W + q[1] } : i === 2 ? { p: [q[0], H], t: 2 * W + H - q[0] } : { p: [0, q[1]], t: 2 * (W + H) - q[1] }; }
 function boundary(a, b) { const P = 2 * (W + H), corners = [[0, [0, 0]], [W, [W, 0]], [W + H, [W, H]], [2 * W + H, [0, H]]]; let dist = (b.t - a.t + P) % P; let cw = dist <= P / 2; return corners.map(([t, p]) => ({ p, d: cw ? (t - a.t + P) % P : (a.t - t + P) % P })).filter(c => c.d > 0 && c.d < (cw ? dist : P - dist)).sort((x, y) => x.d - y.d).map(c => c.p); }
-function closeArea(points) { let p = points.map(clamp), a = edge(points[0]), b = edge(points.at(-1)); if (a && b) {
-    p[0] = a.p;
-    p[p.length - 1] = b.p;
-    p.push(...boundary(b, a));
-} else if (Math.hypot(p[0][0]-p.at(-1)[0], p[0][1]-p.at(-1)[1]) > 6) return null; return p; }
+// Detect closed loops anywhere along the current brush stroke.
+function nearestOnSegment(p,a,b) {
+    const dx=b[0]-a[0], dy=b[1]-a[1], len=dx*dx+dy*dy;
+    const t=len ? Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len)) : 0;
+    return [a[0]+t*dx,a[1]+t*dy];
+}
+function enclosedLoops(points) {
+    const loops=[], trace=[];
+    const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const area=p=>Math.abs(p.reduce((sum,a,i)=>{const b=p[(i+1)%p.length];return sum+a[0]*b[1]-b[0]*a[1];},0))/2;
+    for(const p of points) {
+        if(trace.length && distance(p,trace.at(-1))<0.001) continue;
+        const last=trace.at(-1);
+        let hit=null, best=Infinity, length=0;
+        if(last) for(let i=trace.length-2;i>=0;i--) {
+            length+=distance(trace[i],trace[i+1]);
+            if(length<12) continue; // Ignore the immediately adjacent brush trail.
+            const a=trace[i], b=trace[i+1];
+            const cross=intersection(last,p,a,b);
+            const q=cross?[cross.x,cross.y]:nearestOnSegment(p,a,b);
+            const gap=cross?0:distance(p,q);
+            if(gap>4) continue; // Visible brush radius (3) plus outline radius (1).
+            const polygon=[q,...trace.slice(i+1),...(cross?[]:[p])];
+            if(area(polygon)<12) continue;
+            const score=cross?distance(last,q):distance(last,p)+gap;
+            if(score<best){best=score;hit={i,q,polygon};}
+        }
+        if(hit){loops.push(hit.polygon);trace.splice(hit.i+1);trace.push(hit.q);}
+        trace.push(p);
+    }
+    return loops;
+}
+function closeArea(points) {
+    const p=points.map(clamp), loops=enclosedLoops(p);
+    if(loops.length) return loops;
+    const a=edge(points[0]), b=edge(points.at(-1));
+    if(a && b){p[0]=a.p;p[p.length-1]=b.p;p.push(...boundary(b,a));return [p];}
+    return [];
+}
 function drawObject(o, g) { let n = el('g', { 'data-id': o.id }, g); if (areas.includes(o.kind)) {
     el('path', { d: path(o.points, true), fill: o.color, stroke: o.color, 'stroke-width': 1, 'stroke-linejoin': 'round' }, n);
     if (o.kind === 'Forest') {
@@ -414,7 +448,7 @@ function renderLayers() { let g = $('layers'); g.replaceChildren(); [...state.la
     btn(dir === 1 ? '↑' : '↓', () => { let i = state.layers.indexOf(l), j = i + dir; if (j < 0 || j >= state.layers.length)
         return; commit(); [state.layers[i], state.layers[j]] = [state.layers[j], state.layers[i]]; render(); }, 'Move layer'); g.append(row); }); }
 function setTool(k) { tool = k; selected = null; document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('active', b.textContent === k)); let v = $('variant'); v.replaceChildren(); let options = k === 'Forest' ? seasons : areas.includes(k) ? surfaces : ['Default']; for (let s of options)
-    v.add(new Option(s, s)); v.disabled = options.length === 1; $('color').disabled = k === 'Select' || k === 'Eraser'; $('nameField').style.display = settlements.includes(k) ? 'flex' : 'none'; $('help').textContent = areas.includes(k) ? 'Draw an outline and release to fill it. If both ends meet the map edge, the shorter boundary route closes the area.' : k === 'Select' ? 'Click an object to select it. Drag to move it; use colour or name fields to edit it.' : settlements.includes(k) ? 'Enter a name, then click the map to place a settlement.' : 'Drag to draw a line. Bridges appear automatically at road and river crossings.'; if (k === 'Eraser') $('help').textContent = 'Erase only the selected layer. Adjust Width / size to change the eraser diameter.'; resetColor(); render(); }
+    v.add(new Option(s, s)); v.disabled = options.length === 1; $('color').disabled = k === 'Select' || k === 'Eraser'; $('nameField').style.display = settlements.includes(k) ? 'flex' : 'none'; $('help').textContent = areas.includes(k) ? 'Draw a loop and touch or cross any earlier part of the same stroke. Release to fill enclosed areas. Both ends touching the map edge also works.' : k === 'Select' ? 'Click an object to select it. Drag to move it; use colour or name fields to edit it.' : settlements.includes(k) ? 'Enter a name, then click the map to place a settlement.' : 'Drag to draw a line. Bridges appear automatically at road and river crossings.'; if (k === 'Eraser') $('help').textContent = 'Erase only the selected layer. Adjust Width / size to change the eraser diameter.'; resetColor(); render(); }
 function resetColor() { if (palette[tool])
     $('color').value = palette[tool][$('variant').selectedIndex] || palette[tool][0]; }
 for (let k of kinds) {
@@ -489,8 +523,13 @@ else {
     if (areas.includes(d.kind)) {
         if (d.points.length < 3)
             return;
-        d.points = closeArea(d.points);
-        if (!d.points) { $('status').textContent = 'Close the outline or touch the map edge at both ends.'; return; }
+        const loops = closeArea(d.points);
+        if (!loops.length) { $('status').textContent = 'No enclosed area. Touch or cross your earlier outline, or touch the map edge at both ends.'; return; }
+        commit();
+        for (const points of loops) layer().objects.push({...d, points, id:uid()});
+        render();
+        $('status').textContent = 'Enclosed area filled.';
+        return;
     }
     else if (settlements.includes(d.kind))
         d.points = [clamp(d.points[0])];
