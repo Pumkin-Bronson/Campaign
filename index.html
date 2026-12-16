@@ -179,11 +179,15 @@ h2 {
     margin-top: 8px;
     font-weight: bold;
 } 
+#backgroundControls[hidden] { display: none; }
+#backgroundImport { width: 100%; }
+#backgroundControls input[type=range] { width: 100%; }
+.frame { margin-inline: auto; width: 100%; }
 </style>
 </head>
 <body>
 <header>
-<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN MAP DESIGNER · V0.1.1</small>
+<h1>VICTORIA AUT MORS</h1><small>CAMPAIGN MAP DESIGNER · V0.1.2</small>
 </header>
 <main>
 <div class="top">
@@ -201,7 +205,7 @@ h2 {
 <div class="frame">
 <svg id="map" viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" aria-label="Campaign map">
 <defs><pattern id="sea" width="32" height="24" patternUnits="userSpaceOnUse"><rect width="32" height="24" fill="#b6c9ce"/><path d="M4 12q5 -3 10 0t10 0" fill="none" stroke="#91aeb5" opacity=".35"/></pattern>
-</defs><rect width="1000" height="700" fill="url(#sea)"/>
+</defs><rect id="ocean" width="1000" height="700" fill="url(#sea)"/>
 <g id="art"/>
 <g id="preview" pointer-events="none"/>
 </svg>
@@ -214,6 +218,17 @@ h2 {
 <div class="bar">
 <button id="undo" title="Undo">↶ Undo</button>
 <button id="redo" title="Redo">↷ Redo</button>
+</div>
+</section>
+<section>
+<h2>Import Background Image</h2>
+<button id="backgroundImport" type="button">Import Background Image</button>
+<input id="backgroundFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+<p class="hint">Import a historical map, then select a terrain layer to trace it.</p>
+<div id="backgroundControls" hidden>
+    <label for="backgroundOpacity">Opacity: <output id="backgroundOpacityValue">60%</output></label>
+    <input id="backgroundOpacity" type="range" min="0" max="100" value="60">
+    <button id="backgroundDelete" type="button">Delete background image</button>
 </div>
 </section>
 <section>
@@ -281,13 +296,14 @@ h2 {
 </main>
 <script>
 'use strict';
-const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', W = 1000, H = 700;
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+let W = 1000, H = 700;
 const uid = () => crypto.randomUUID();
 const kinds = ['Ground', 'Elevated ground', 'Hill', 'Mountain', 'Forest', 'River', 'Road', 'City', 'Town', 'Village', 'Select'];
 const areas = kinds.slice(0, 5), settlements = kinds.slice(7, 10);
 const surfaces = ['Grass', 'Snow', 'Rock', 'Sand', 'Mud'], seasons = ['Summer', 'Autumn', 'Winter', 'Spring'];
 const palette = { 'Ground': ['#b8c79a', '#f1f3f4', '#a9a59b', '#dfca95', '#a18b70'], 'Elevated ground': ['#99ae78', '#e0e5e8', '#918d83', '#cfb67c', '#8d755e'], 'Hill': ['#7e9864', '#cdd6dc', '#817c73', '#bfa16a', '#79634e'], 'Mountain': ['#657b57', '#bac8d0', '#706d66', '#aa895a', '#665341'], 'Forest': ['#527448', '#b77b39', '#d8ddd0', '#91b86e'], 'River': ['#719eae'], 'Road': ['#a58b62'], 'City': ['#858783'], 'Town': ['#76523b'], 'Village': ['#c3a05e'] };
-let state = { title: 'Untitled Campaign', size: 20, layers: [{ id: uid(), name: 'Terrain', visible: true, objects: [] }, { id: uid(), name: 'Infrastructure', visible: true, objects: [] }, { id: uid(), name: 'Settlements', visible: true, objects: [] }] };
+let state = { width: 1000, height: 700, title: 'Untitled Campaign', size: 20, layers: [{ id: uid(), name: 'Terrain', visible: true, objects: [] }, { id: uid(), name: 'Infrastructure', visible: true, objects: [] }, { id: uid(), name: 'Settlements', visible: true, objects: [] }] };
 let active = state.layers[0].id, tool = 'Ground', selected = null, undo = [], redo = [], drawing = null, grid = false;
 const clone = x => JSON.parse(JSON.stringify(x));
 function commit() { undo.push(clone(state)); if (undo.length > 100)
@@ -351,13 +367,27 @@ function bridges(g, objects) { let roads = objects.filter(o => o.kind === 'Road'
                 let len = river.width / Math.max(.15, p.sine) + 10;
                 el('rect', { x: -len / 2, y: -road.width / 2 - 2, width: len, height: road.width + 4, fill: road.color, stroke: '#554a39', 'stroke-width': 2, transform: `translate(${p.x} ${p.y}) rotate(${p.angle})`, 'pointer-events': 'none' }, g);
             } }
-function render() { let g = $('art'); g.replaceChildren(); let visible = state.layers.filter(l => l.visible).flatMap(l => l.objects); for (let o of visible)
-    drawObject(o, g); bridges(g, visible); if (grid) {
+function render() {
+    W = state.width || 1000;
+    H = state.height || 700;
+    $('map').setAttribute('viewBox', `0 0 ${W} ${H}`);
+    $('ocean').setAttribute('width', W);
+    $('ocean').setAttribute('height', H);
+    document.querySelector('.frame').style.maxWidth = `${Math.min(100, W / H * 100)}%`;
+    let g = $('art'); g.replaceChildren(); let visible = state.layers.filter(l => l.visible).flatMap(l => l.objects); const bridgeLayer = state.layers.filter(l => l.visible && l.objects.some(o => o.kind === 'Road' || o.kind === 'River')).at(-1);
+    for (let l of state.layers.filter(l => l.visible)) {
+        if (l.background) {
+            el('image', { href: l.background.src, x: 0, y: 0, width: W, height: H,
+                opacity: l.background.opacity, preserveAspectRatio: 'none', 'pointer-events': 'none' }, g);
+        }
+        for (let o of l.objects) drawObject(o, g);
+        if (l === bridgeLayer) bridges(g, visible);
+    } if (grid) {
     let gg = el('g', { stroke: '#554d3d', opacity: .2, 'stroke-width': .7, 'pointer-events': 'none' }, g);
     for (let i = 1; i < state.size; i++) {
         el('path', { d: `M${i * W / state.size} 0V${H} M0 ${i * H / state.size}H${W}` }, gg);
     }
-} $('size').value = state.size; $('sizeY').textContent = state.size; $('mapTitle').value = state.title; $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; renderLayers(); updateFillButton(); }
+} $('size').value = state.size; $('sizeY').textContent = state.size; $('mapTitle').value = state.title; $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; renderLayers(); updateFillButton(); updateBackgroundControls(); }
 function renderLayers() { let g = $('layers'); g.replaceChildren(); [...state.layers].reverse().forEach(l => { let row = document.createElement('div'); row.className = 'layer'; function btn(t, f, title) { let b = document.createElement('button'); b.textContent = t; b.title = title || t; b.onclick = f; row.append(b); return b; } btn(l.visible ? '◉' : '○', () => { commit(); l.visible = !l.visible; render(); }, 'Toggle visibility'); let b = btn(l.name, () => { active = l.id; selected = null; closeLayerEditor(); render(); }); b.className = 'name' + (active === l.id ? ' active' : ''); for (let dir of [1, -1])
     btn(dir === 1 ? '↑' : '↓', () => { let i = state.layers.indexOf(l), j = i + dir; if (j < 0 || j >= state.layers.length)
         return; commit(); [state.layers[i], state.layers[j]] = [state.layers[j], state.layers[i]]; render(); }, 'Move layer'); g.append(row); }); }
@@ -399,6 +429,9 @@ $('map').addEventListener('pointerdown', e => { if (e.button !== 0)
         $('map').setPointerCapture(e.pointerId);
     }
     render();
+    return;
+} if (layer().background) {
+    $('status').textContent = 'Select a terrain layer before drawing.';
     return;
 } if (!layer().visible) {
     $('status').textContent = 'Show the selected layer before drawing.';
@@ -488,8 +521,8 @@ $('confirmDeleteLayer').onclick = () => { const i = state.layers.findIndex(l => 
     closeLayerEditor();
     return;
 } commit(); state.layers.splice(i, 1); active = state.layers[Math.max(0, i - 1)].id; selected = null; closeLayerEditor(); $('layerStatus').textContent = 'Layer deleted.'; render(); };
-function updateFillButton() { const available = areas.includes(tool); $('fillMap').disabled = !available || !layer().visible; $('fillHint').textContent = !available ? 'Fill is available for terrain tools only.' : !layer().visible ? 'Show the selected layer before filling.' : 'Fill the entire map on ' + layer().name + '.'; }
-$('fillMap').onclick = () => { if (!areas.includes(tool) || !layer().visible)
+function updateFillButton() { const available = areas.includes(tool); $('fillMap').disabled = !available || !layer().visible || !!layer().background; $('fillHint').textContent = !available ? 'Fill is available for terrain tools only.' : !layer().visible ? 'Show the selected layer before filling.' : 'Fill the entire map on ' + layer().name + '.'; }
+$('fillMap').onclick = () => { if (!areas.includes(tool) || !layer().visible || layer().background)
     return; commit(); const l = layer(); l.objects = l.objects.filter(o => !o.fullMapFill); l.objects.unshift({ id: uid(), kind: tool, color: $('color').value, variant: $('variant').value, width: Number($('width').value), name: '', fullMapFill: true, points: [[0, 0], [W, 0], [W, H], [0, H]] }); selected = null; render(); $('status').textContent = 'Map filled with ' + tool + ' on ' + l.name + '.'; };
 $('deleteObject').onclick = () => { if (!findSelected())
     return; commit(); for (let l of state.layers)
@@ -507,7 +540,9 @@ catch (e) {
 } };
 $('export').onclick = () => download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'campaign-map.json');
 $('import').onclick = () => $('file').click();
-function validate(s) { return s && typeof s.title === 'string' && Number.isInteger(s.size) && s.size >= 1 && s.size <= 100 && Array.isArray(s.layers) && s.layers.length && s.layers.every(l => typeof l.id === 'string' && typeof l.name === 'string' && typeof l.visible === 'boolean' && Array.isArray(l.objects) && l.objects.every(o => typeof o.id === 'string' && kinds.slice(0, -1).includes(o.kind) && /^#[0-9a-f]{6}$/i.test(o.color) && Number.isFinite(o.width) && o.width >= 2 && o.width <= 80 && Array.isArray(o.points) && o.points.length && o.points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && typeof o.name === 'string')); }
+function validate(s) { return s &&
+    ((s.width === undefined && s.height === undefined) ||
+    (Number.isFinite(s.width) && Number.isFinite(s.height) && s.width > 0 && s.height > 0 && s.width <= 1000 && s.height <= 1000)) && typeof s.title === 'string' && Number.isInteger(s.size) && s.size >= 1 && s.size <= 100 && Array.isArray(s.layers) && s.layers.length && s.layers.every(l => typeof l.id === 'string' && typeof l.name === 'string' && typeof l.visible === 'boolean' && Array.isArray(l.objects) && (!l.background || (typeof l.background.src === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(l.background.src) && Number.isFinite(l.background.opacity) && l.background.opacity >= 0 && l.background.opacity <= 1 && l.objects.length === 0)) && Array.isArray(l.objects) && l.objects.every(o => typeof o.id === 'string' && kinds.slice(0, -1).includes(o.kind) && /^#[0-9a-f]{6}$/i.test(o.color) && Number.isFinite(o.width) && o.width >= 2 && o.width <= 80 && Array.isArray(o.points) && o.points.length && o.points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && typeof o.name === 'string')); }
 $('file').onchange = async () => { try {
     let s = JSON.parse(await $('file').files[0].text());
     if (!validate(s))
@@ -530,6 +565,83 @@ try {
     }
 }
 catch (e) { }
+// Background image layers and tracing controls.
+function updateBackgroundControls() {
+    const l = layer();
+    $('backgroundControls').hidden = !l.background;
+    if (l.background) {
+        const percent = Math.round(l.background.opacity * 100);
+        $('backgroundOpacity').value = percent;
+        $('backgroundOpacityValue').value = percent + '%';
+        $('fillHint').textContent = 'Select a terrain layer to paint or fill.';
+    }
+}
+
+$('backgroundImport').onclick = () => $('backgroundFile').click();
+$('backgroundFile').onchange = async () => {
+    const file = $('backgroundFile').files[0];
+    $('backgroundFile').value = '';
+    if (!file) return;
+    try {
+        if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw Error('Choose PNG, JPEG, WebP or GIF.');
+        const src = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        // Downsample very large images to keep editing and exports manageable.
+        const factor = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * factor));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * factor));
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const embedded = canvas.toDataURL('image/png');
+        const scale = 1000 / Math.max(img.naturalWidth, img.naturalHeight);
+        const newW = Math.max(1, Math.round(img.naturalWidth * scale));
+        const newH = Math.max(1, Math.round(img.naturalHeight * scale));
+        commit();
+        // Preserve existing artwork in relative map coordinates when aspect changes.
+        for (const l of state.layers) for (const o of l.objects) {
+            o.points = o.points.map(([x, y]) => [x * newW / W, y * newH / H]);
+        }
+        state.width = newW;
+        state.height = newH;
+        const background = { id: uid(), name: 'Background: ' + file.name.slice(0, 60),
+            visible: true, objects: [], background: { src: embedded, opacity: 0.6 } };
+        state.layers.unshift(background);
+        active = state.layers.find(l => !l.background)?.id || background.id;
+        selected = null;
+        closeLayerEditor();
+        render();
+        $('status').textContent = 'Background imported. Select its layer to adjust opacity or reorder it.';
+    } catch (error) {
+        $('status').textContent = 'Could not import background: ' + (error.message || 'Invalid image');
+    }
+};
+
+// Preview opacity without creating a history entry for every slider movement.
+$('backgroundOpacity').oninput = () => {
+    const l = layer();
+    if (!l.background) return;
+    const value = Number($('backgroundOpacity').value);
+    $('backgroundOpacityValue').value = value + '%';
+    const images = $('art').querySelectorAll('image');
+    const index = state.layers.filter(x => x.visible && x.background).indexOf(l);
+    if (index >= 0) images[index]?.setAttribute('opacity', value / 100);
+};
+$('backgroundOpacity').onchange = () => {
+    const l = layer();
+    if (!l.background) return;
+    commit();
+    l.background.opacity = Number($('backgroundOpacity').value) / 100;
+    render();
+};
+$('backgroundDelete').onclick = () => $('deleteLayer').click();
+
 setTool('Ground');
 
 </script>
